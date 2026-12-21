@@ -3,8 +3,13 @@
 # depenguinme.sh
 
 # please bump version on change
-VERSION="v0.0.22"
+VERSION="v0.0.23"
 
+# v0.0.23 2026-12-19 bretton depenguin.me
+#  Default to 15.2 ISO
+#  Adjust HPE apt keys to accommodate new signing keys for HPE packages
+#  and trixie installer
+#
 # v0.0.22 2026-06-24 bretton depenguin.me
 #  Default to 15.1 ISO, traditional install, not pkgbase
 #
@@ -118,7 +123,7 @@ REQUIRE_SSHKEY=YES
 DAEMONIZE=NO
 NOKVMACCEL=NO
 USE_IPV6=NO
-MFSBSDISO="https://depenguin.me/files/mfsbsd-15.1-RELEASE-amd64.iso"
+MFSBSDISO="https://depenguin.me/files/mfsbsd-15.2-RELEASE-amd64.iso"
 
 # display command usage
 usage() {
@@ -204,11 +209,16 @@ distro=$(/usr/bin/lsb_release -i | awk '{print $3}')
 
 if [[ "$distro" == "Debian" ]]; then
 	DEPS+=("genisoimage:genisoimage")
-	# Add public key used for signing HPE packages since 2016, see
-	# https://downloads.linux.hpe.com/SDR/keys.html
-	cat <<-"EOH" | apt-key add -
+	version_codename=$(grep VERSION_CODENAME /etc/os-release | awk -F= '{ print $2}')
+	# HPE package signing keys, see https://downloads.linux.hpe.com/SDR/keys.html
+	# Stored as an armored .asc keyring, which apt reads directly (gpgv or sqv),
+	# so neither gpg nor apt-key is needed.
+	HPE_KEYRING=/usr/share/keyrings/hpePublicKey.asc
+	mkdir -p /usr/share/keyrings
+	# hpePublicKey2048_key1.pub  fingerprint 26C2B797  packages after 2015 (expires 2027-12-10)
+	# hpePublicKey2048_key2.pub  fingerprint 74C3A4A2  packages after 2024 (expires 2034-09-05)
+	cat > "$HPE_KEYRING" <<-"EOH"
 -----BEGIN PGP PUBLIC KEY BLOCK-----
-Version: GnuPG v1.4.12 (GNU/Linux)
 
 mQENBFZp0LkBCACXajRw3b4x7G7dulNYj0hUID4BtVFq/MjEb6PHckTxGxZDoQRX
 RK54tiTFA9wq3b4P3yEFnOjbjRoI0d7Ls67FADugFO+cDCtsV9yuDlaYP/U/h2nX
@@ -217,16 +227,72 @@ VRKf8sRBJXgmkOlbYx35ZUMFcmVxrLJXvUuxmAVXgT9f5M3Z3rsGt/ab+/+1TFSb
 RsaqHsIPE0QH8ikqW4IeDQAo1T99pCdf7FWr45KFFTo7O4AZdLMWVgqeFHaSoZxJ
 307VIINsWiwQoPp0tfU5NOOOwB1Sv3x9QgFtABEBAAG0P0hld2xldHQgUGFja2Fy
 ZCBFbnRlcnByaXNlIENvbXBhbnkgUlNBLTIwNDgtMjUgPHNpZ25ocEBocGUuY29t
-PokBPQQTAQIAJwUCVmnQuQIbLwUJEswDAAYLCQgHAwIGFQgCCQoLAxYCAQIeAQIX
-gAAKCRDCCK3eJsK3l9G+B/0ekblsBeN+xHIJ28pvo2aGb2KtWBwbT1ugI+aIS17K
-UQyHZJUQH+ZeRLvosuoiQEdcGIqmOxi2hVhSCQAOV1LAonY16ACveA5DFAEBz1+a
-WQyx6sOLLEAVX1VqGlBXxh3XLEUWOhlAf1gZPNtHsmURTUy2h1Lv/Yoj8KLyuK2n
-DmrLOS3Ro+RqWocaJfvAgXKgt6Fq/ChDUHOnar7lGswzMsbE/yzLJ7He4y89ImK+
-2ktR5HhDuxqgCe9CWH6Q/1WGhUa0hZ3nbluq7maa+kPe2g7JcRzPH/nJuDCAOZ7U
-6mHE8j0kMQMYjgaYEx2wc02aQRmPyxhbDLjSbtjomXRr
-=voON
+PokBVAQTAQgAPgIbLwYLCQgHAwIGFQgCCQoLAxYCAQIeAQIXgBYhBFdEbv3gmOXJ
+NLacfcIIrd4mwreXBQJpMiFJBQkWkU8QAAoJEMIIrd4mwreXJrQH/RBwFM1AfQVK
+sOReveZlkr1BACqWViqi1fE/YkC+havwlAr0lhQcuO1sONMKx7hVBgM9c0a20xDE
+SPDwz+9hr1BBjmbV7GwiL4siAo82lRy6CIN3cu82xdGnI8L58Zqnjn4aQ53yWE9Z
+x9/2+czlT+H63Ky9mALeg+20vQuBpbCT0/9zW/iAnWl2ZtTcLQlu29comJo/jXlX
+jniKqjJy72c39dks2YxWne3OQ+SiyMupv/HHbPPfTRWbV3tPEETZF9fnFff8Kl1H
+S11OpaNRUlRKVGOPhKmQKWVZBHsmmvR2Ps3iM8c7I/D1RMZdTnyBDWM+PNWixRjC
+CCgxfNFerFm5Ag0EVmnQuRAIAIUidTLi7WVIltxkRmGYjupKLzzKLdKD3I23cYGO
+1rnjEjpk3mORXsa+ZKCNmH90c7eMNEBk4Zrk8Z4WNBnSflAR/n8z9onfLMbcqezH
+vqbq83Byene7/Cgmgkn2/pshwMgYs3T4MLfB5dERe0qeXO/PsvK3vpsVOX8yqThF
+gPhn6w2QNwdxvFZxNcgVSe06Hywx/JPU8mNMEXmfEvgHHJzxkZ6DwC3TqKOUt3Zu
+wMu9NoE+QRD3x2DRXpk+2jVoRqOVWjIutBnAfsptLrb4e5Ri1YhNFCVmXX3qFoXd
+9MWf+CPleae9RlQB6ATrXVecKg2M8Sp3o4CUXbkOwFQw9FMAAwYH/2fQRswgGE3L
+XlYtPz8/XrqxI1EXt5h1YmjRwHHzzZkXTwWGNNtNXE/9eIUvNr0fB6HzEZFldlyr
+sSWucBwaOkcHKtSW6FMDmt54eT6MU92PiCC9VstFEe85vleDSzTgTIm26JN7W6Fx
+qrzXj3Qg2cc9wHh3YIRqshoUjNvX1+t4e0yy5XGFCKT7NA4k9Yp+uy/tKriD06ZJ
+sjDrWdN6bP8c9W7lfjPgehHKUZrsYOY+8J3omWw+sA1WbGH5Cb2M6y7ZKDz6QuSR
++yZCZU0ajmUnwlXsOZE1oXE31KnzGnODbu8RLgZPdi+hbf3wLb7voaygBADBXoJC
++3nwm7E93u2JATwEGAEIACYCGwwWIQRXRG794JjlyTS2nH3CCK3eJsK3lwUCaTIh
+NQUJFpFO/AAKCRDCCK3eJsK3l4oRCACEqGJxgASOvwST8rDK3BPJ35e9QzsgCnHv
+xpjw8J4/z/RizpWjMRJLsrY/Pe58LB5VCdDumWYCi3sk/vZydl8K5DyEYrfwWf1c
+LTGiwJkUdK/68yKIGr69qRXy2E8FdB8JQdy/RJojcPyjfScWfre+lxa57XNoiZq8
+OrVTBi4ILRgHhP+3Kcz80pftluW0NG1XepRStnF+/48TMsh5l3jBeAs2Ng0mKVG/
+XQvsf9qadaDQUiVjhBVU9B5vP3CnLeS59L9QkQKXcp0+OaeWe09CQ7SaaoZDnr7i
+5s9GtkHgua4GAIY1ryY9G3Em8Qf+YfNIbp2DXLwJBTGjkIVIreEk
+=P7zf
+-----END PGP PUBLIC KEY BLOCK-----
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mQINBGbZ2VUBEAC4T/VjaIRf0woIh2VsqLx91wzqYvNuth9YeoH4/adBv1kkcvV/
+pXwuFMJrritIdnbznxOkVxSeZQ74gksH+YqYeXuPCKoJBjpNIXxj8WkrS2pqwp2L
+5QKquFjng8sUElYMrnHLnCE6CNYppgwtJeYCV3AQpXJHNaLicSgvVJPFSpj2O+6n
+WbmgbnIF/0Eiqb4R0rtQPMA1qC4w+oG7VeulNr/bWeOCrAJ7aGhV7fgl2+q7bcEj
+o3DAzBjZdc0nP5Y9whRUxfD5uLI2Z2nsCXcsY1PllTsjT9esV0nag6baITmB2YcQ
+rosf1vjU9IbzM3o9ejuJtbmkP358cthpYSQfcBEz2HDXuaYIfYajmzhcoAeM8O7q
+ogYoIbfIJmNcs53nxXJqAJaiLMQfv6UxZCJ9FJElMjhkXdhMEu2WPf3rBoWCVgwv
+7pKn+z2w85c19U12p/E+59l1kWDWPfa+8KsuhueIWmK35iZhxA+YqVXCEkmygoyU
+55FyDWDLb16eBn24cd+u4vQA7hZDp0y8VEiWwT/PQrzRNp6BvTHupAfusryC8vTT
+of5SlYN3+E4oYusHEhCIiXi8Wt2jo3Af9zwmvThUGt8zuaUSyET1ttxU4OPLvGSI
+ohgIB5v76njnRB0vX22y28YqliDz3y09eFcpU1C77HT8N6nEtM5vvVqZwQARAQAB
+tD1IZXdsZXR0IFBhY2thcmQgRW50ZXJwcmlzZSBDb21wYW55IDIwMjQtMTAtMSA8
+c2lnbmhwQGhwZS5jb20+iQJUBBMBCAA+FiEEnoxKJcSUCO+o0J2W4/4m53TDpKIF
+AmbZ2VUCGwMFCRLPEqoFCwkIBwIGFQoJCAsCBBYCAwECHgECF4AACgkQ4/4m53TD
+pKK/RQ//dbs1LX/G2sTmi37bb4cTbnN8oXVMUvpeeLzJwkJtJ95xG43aMJ9jjw04
+MVHx6jwqQQ9smLyVG1bTO6JgsEHSPMApAY5DyWEBC6IPBrUx9cQvsnNXqbaSupx6
+/OWezaa/yn1Sfz6z7P/vxjdqOrIlNBjPS697EDsTbyRR1aW6m26Dnhed7mJ/Cr/c
+pB66PymOhL6HFQszjpMQ5KzsuDGw+Cdg7tgOas3z0dRqq1Kgwut4SGm5kOeqWt1W
+rTUPjWY/gPio1T62KaIWvwtP8tp2JGf1Wl+zx4PBkxS9vndJQUgagDFD0CGdk07G
+YFZrmo6otVZamnUtTuUwtbPRiqER8GTV8gdbrx7FAmmTdyrmuwikgzic0wlmdtDa
+Kwx+l8gFp55SjEVg9f59zngwytFz8K0C0NUcHiW6VUBjeRkPrB/Gf8Yb4cRpuYdA
+6n/4z8xmD4iBE7sHAZoQfeqHQyIDhc+6OJRZpS0Fjo3oVl7h+cexaVyWnAUK00BV
+c+esdpJVlsKrsFVQwWXwoHuv+9yhuxKrTtdsfNvfjOEUGGu2vF1rgxEVIGYXiWlT
+T2MCiudm3tEUN5BCNlRjcHyAWPjEPCL3txYVj3Rs9qBQvxOBkHWQj2R3eMU1b/D8
+ijDeOXSPsawVzVsVtefOybLsjvStxdh6TuXJep/7IWfxkOL4RA4=
+=hpl8
 -----END PGP PUBLIC KEY BLOCK-----
 EOH
+	chmod 644 "$HPE_KEYRING"
+	if [ "$version_codename" == "trixie" ]; then
+		# trixie: dedicated repo entry, trusting only these keys
+		echo "deb [signed-by=$HPE_KEYRING] https://downloads.linux.hpe.com/SDR/repo/mcp trixie/current non-free" > /etc/apt/sources.list.d/mcp.list
+	else
+		# older releases: trust the keys globally for the repo entry the rescue
+		# system already has (same effect as the old 'apt-key add')
+		cp -f "$HPE_KEYRING" /etc/apt/trusted.gpg.d/hpePublicKey.asc
+	fi
 else
 	DEPS+=("mkisofs:mkisofs")
 fi
